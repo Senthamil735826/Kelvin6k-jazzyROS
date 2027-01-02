@@ -1,0 +1,1477 @@
+<?xml version="1.0"?>
+<!--
+  5-axis brick-laying arm: base yaw, shoulder, elbow, wrist pitch, wrist roll,
+  plus two sliding fingers (not counted as axes).
+
+  Zero pose points straight up. Lengths must match brick_arm/kinematics.py.
+  CONTROLLERS_YAML_PATH is replaced with a real path by sim.launch.py.
+-->
+<robot name="brick_arm">
+
+  <!-- Industrial look: signal-yellow castings, dark grey motors and joints.
+       Only the first visual of each link matches its collision box; the
+       others are visual detail and change nothing in the physics. -->
+  <material name="steel"><color rgba="0.62 0.64 0.67 1"/></material>
+  <material name="yellow"><color rgba="0.96 0.70 0.06 1"/></material>
+  <material name="motor"><color rgba="0.22 0.23 0.25 1"/></material>
+  <material name="dark"><color rgba="0.12 0.12 0.13 1"/></material>
+  <material name="rubber"><color rgba="0.05 0.05 0.05 1"/></material>
+  <material name="pedestal"><color rgba="0.36 0.38 0.41 1"/></material>
+
+  <link name="world"/>
+
+  <!-- Version 12: a tracked base, with the arm on it.
+       Two slides (base_x, base_y) and a heading joint (chassis_yaw) hold the
+       base where it is on the slab; brick_place moves all three together as
+       a differential track drive (tracks.py): it drives only forwards or
+       backwards along its heading, on a curve, or turns on the spot - never
+       sideways - and every sprocket, road wheel and idler turns exactly as
+       far as its belt runs. The pedestal and the arm stand on the chassis,
+       so they turn and move with it (in 11 the chassis turned under them).
+       The tracks have no collision (they would only rub on the slab). -->
+  <joint name="base_x" type="prismatic">
+    <parent link="world"/>
+    <child link="base_x_carriage"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-4.5" upper="4.5" effort="5000" velocity="0.6"/>
+    <dynamics damping="50"/>
+  </joint>
+
+  <link name="base_x_carriage">
+    <inertial>
+      <mass value="5.0"/>
+      <inertia ixx="0.05" ixy="0" ixz="0" iyy="0.05" iyz="0" izz="0.05"/>
+    </inertial>
+  </link>
+
+  <joint name="base_y" type="prismatic">
+    <parent link="base_x_carriage"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-4.5" upper="4.5" effort="5000" velocity="0.6"/>
+    <dynamics damping="50"/>
+  </joint>
+
+  <link name="base_link">
+    <inertial>
+      <mass value="5.0"/>
+      <inertia ixx="0.05" ixy="0" ixz="0" iyy="0.05" iyz="0" izz="0.05"/>
+    </inertial>
+  </link>
+
+  <!-- The heading of the whole machine: chassis, tracks, pedestal and arm -->
+  <joint name="chassis_yaw" type="continuous">
+    <parent link="base_link"/>
+    <child link="chassis"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="4000" velocity="1.0"/>
+    <dynamics damping="20"/>
+  </joint>
+
+  <!-- Chassis: hull between the tracks, a deck over them, and the 46 cm
+       high round pedestal the arm stands on -->
+  <link name="chassis">
+    <inertial>
+      <origin xyz="0 0 0.2"/>
+      <mass value="45.0"/>
+      <inertia ixx="1.2" ixy="0" ixz="0" iyy="1.4" iyz="0" izz="1.5"/>
+    </inertial>
+    <visual name="pedestal">
+      <origin xyz="0 0 0.34"/>
+      <geometry><cylinder radius="0.18" length="0.23"/></geometry>
+      <material name="pedestal"/>
+    </visual>
+    <visual name="top_ring">
+      <origin xyz="0 0 0.455" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.185" length="0.012"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <visual name="slew_ring">
+      <origin xyz="0 0 0.235" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.2" length="0.02"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="hull">
+      <origin xyz="0 0 0.125" rpy="0 0 0"/>
+      <geometry><box size="0.50 0.29 0.13"/></geometry>
+      <material name="yellow"/>
+    </visual>
+    <visual name="deck">
+      <origin xyz="0 0 0.21" rpy="0 0 0"/>
+      <geometry><box size="0.60 0.52 0.03"/></geometry>
+      <material name="yellow"/>
+    </visual>
+    <visual name="bumper_front">
+      <origin xyz="0.315 0 0.20" rpy="0 0 0"/>
+      <geometry><box size="0.03 0.40 0.05"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <visual name="bumper_back">
+      <origin xyz="-0.315 0 0.20" rpy="0 0 0"/>
+      <geometry><box size="0.03 0.40 0.05"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <visual name="front_lamp_left">
+      <origin xyz="0.331 0.12 0.21" rpy="0 0 0"/>
+      <geometry><box size="0.008 0.05 0.025"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="front_lamp_right">
+      <origin xyz="0.331 -0.12 0.21" rpy="0 0 0"/>
+      <geometry><box size="0.008 0.05 0.025"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <!-- Version 13: the brick tray behind the arm (layout.TRAY_*): one line of
+         two bricks across the robot, stacked up to 6 high. Board top 0.24 m. -->
+    <visual name="tray_board">
+      <origin xyz="-0.42 0 0.23" rpy="0 0 0"/>
+      <geometry><box size="0.1625 0.50 0.02"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="tray_bracket_left">
+      <origin xyz="-0.36 0.20 0.215" rpy="0 0 0"/>
+      <geometry><box size="0.14 0.03 0.03"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <visual name="tray_bracket_right">
+      <origin xyz="-0.36 -0.20 0.215" rpy="0 0 0"/>
+      <geometry><box size="0.14 0.03 0.03"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <visual name="tray_end_left">
+      <origin xyz="-0.42 0.24 0.36" rpy="0 0 0"/>
+      <geometry><box size="0.06 0.02 0.24"/></geometry>
+      <material name="yellow"/>
+    </visual>
+    <visual name="tray_end_right">
+      <origin xyz="-0.42 -0.24 0.36" rpy="0 0 0"/>
+      <geometry><box size="0.06 0.02 0.24"/></geometry>
+      <material name="yellow"/>
+    </visual>
+    <collision name="pedestal">
+      <origin xyz="0 0 0.34"/>
+      <geometry><cylinder radius="0.18" length="0.23"/></geometry>
+    </collision>
+    <collision name="tray_board">
+      <origin xyz="-0.42 0 0.23" rpy="0 0 0"/>
+      <geometry><box size="0.1625 0.50 0.02"/></geometry>
+    </collision>
+    <collision name="body">
+      <origin xyz="0 0 0.125" rpy="0 0 0"/>
+      <geometry><box size="0.62 0.50 0.21"/></geometry>
+    </collision>
+  </link>
+
+  <!-- BEGIN TRACKS: written by brick_arm/tracks.py urdf(); edit there -->
+  <joint name="track_left_belt_fixed" type="fixed">
+    <parent link="chassis"/>
+    <child link="track_left_belt"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="track_left_belt">
+    <inertial>
+      <mass value="4"/>
+      <inertia ixx="0.07453" ixy="0" ixz="0" iyy="0.02000" iyz="0" izz="0.07453"/>
+    </inertial>
+    <visual name="belt_top">
+      <origin xyz="0 0.2 0.1825" rpy="0 0 0"/>
+      <geometry><box size="0.44 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_bottom">
+      <origin xyz="0 0.2 0.0075" rpy="0 0 0"/>
+      <geometry><box size="0.44 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_front_0">
+      <origin xyz="0.2371 0.2 0.0092" rpy="0 -0.1963 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_front_0">
+      <origin xyz="0.2397 0.2 -0.0041" rpy="0 -0.1963 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_front_1">
+      <origin xyz="0.2686 0.2 0.0222" rpy="0 -0.589 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_front_1">
+      <origin xyz="0.2761 0.2 0.011" rpy="0 -0.589 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_front_2">
+      <origin xyz="0.2928 0.2 0.0464" rpy="0 -0.9817 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_front_2">
+      <origin xyz="0.304 0.2 0.0389" rpy="0 -0.9817 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_front_3">
+      <origin xyz="0.3058 0.2 0.0779" rpy="0 -1.3744 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_front_3">
+      <origin xyz="0.3191 0.2 0.0753" rpy="0 -1.3744 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_front_4">
+      <origin xyz="0.3058 0.2 0.1121" rpy="0 -1.7671 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_front_4">
+      <origin xyz="0.3191 0.2 0.1147" rpy="0 -1.7671 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_front_5">
+      <origin xyz="0.2928 0.2 0.1436" rpy="0 -2.1598 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_front_5">
+      <origin xyz="0.304 0.2 0.1511" rpy="0 -2.1598 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_front_6">
+      <origin xyz="0.2686 0.2 0.1678" rpy="0 -2.5525 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_front_6">
+      <origin xyz="0.2761 0.2 0.179" rpy="0 -2.5525 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_front_7">
+      <origin xyz="0.2371 0.2 0.1808" rpy="0 -2.9452 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_front_7">
+      <origin xyz="0.2397 0.2 0.1941" rpy="0 -2.9452 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_back_0">
+      <origin xyz="-0.2371 0.2 0.1808" rpy="0 -3.3379 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_back_0">
+      <origin xyz="-0.2397 0.2 0.1941" rpy="0 -3.3379 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_back_1">
+      <origin xyz="-0.2686 0.2 0.1678" rpy="0 -3.7306 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_back_1">
+      <origin xyz="-0.2761 0.2 0.179" rpy="0 -3.7306 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_back_2">
+      <origin xyz="-0.2928 0.2 0.1436" rpy="0 -4.1233 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_back_2">
+      <origin xyz="-0.304 0.2 0.1511" rpy="0 -4.1233 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_back_3">
+      <origin xyz="-0.3058 0.2 0.1121" rpy="0 -4.516 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_back_3">
+      <origin xyz="-0.3191 0.2 0.1147" rpy="0 -4.516 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_back_4">
+      <origin xyz="-0.3058 0.2 0.0779" rpy="0 -4.9087 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_back_4">
+      <origin xyz="-0.3191 0.2 0.0753" rpy="0 -4.9087 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_back_5">
+      <origin xyz="-0.2928 0.2 0.0464" rpy="0 -5.3014 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_back_5">
+      <origin xyz="-0.304 0.2 0.0389" rpy="0 -5.3014 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_back_6">
+      <origin xyz="-0.2686 0.2 0.0222" rpy="0 -5.6941 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_back_6">
+      <origin xyz="-0.2761 0.2 0.011" rpy="0 -5.6941 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_back_7">
+      <origin xyz="-0.2371 0.2 0.0092" rpy="0 -6.0868 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_back_7">
+      <origin xyz="-0.2397 0.2 -0.0041" rpy="0 -6.0868 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_top_0">
+      <origin xyz="-0.1925 0.2 0.196" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_top_1">
+      <origin xyz="-0.1375 0.2 0.196" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_top_2">
+      <origin xyz="-0.0825 0.2 0.196" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_top_3">
+      <origin xyz="-0.0275 0.2 0.196" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_top_4">
+      <origin xyz="0.0275 0.2 0.196" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_top_5">
+      <origin xyz="0.0825 0.2 0.196" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_top_6">
+      <origin xyz="0.1375 0.2 0.196" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_top_7">
+      <origin xyz="0.1925 0.2 0.196" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_bottom_0">
+      <origin xyz="-0.1925 0.2 -0.006" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_bottom_1">
+      <origin xyz="-0.1375 0.2 -0.006" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_bottom_2">
+      <origin xyz="-0.0825 0.2 -0.006" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_bottom_3">
+      <origin xyz="-0.0275 0.2 -0.006" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_bottom_4">
+      <origin xyz="0.0275 0.2 -0.006" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_bottom_5">
+      <origin xyz="0.0825 0.2 -0.006" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_bottom_6">
+      <origin xyz="0.1375 0.2 -0.006" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_bottom_7">
+      <origin xyz="0.1925 0.2 -0.006" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="track_frame">
+      <origin xyz="0 0.161 0.095" rpy="0 0 0"/>
+      <geometry><box size="0.44 0.012 0.05"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+
+  <joint name="track_right_belt_fixed" type="fixed">
+    <parent link="chassis"/>
+    <child link="track_right_belt"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="track_right_belt">
+    <inertial>
+      <mass value="4"/>
+      <inertia ixx="0.07453" ixy="0" ixz="0" iyy="0.02000" iyz="0" izz="0.07453"/>
+    </inertial>
+    <visual name="belt_top">
+      <origin xyz="0 -0.2 0.1825" rpy="0 0 0"/>
+      <geometry><box size="0.44 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_bottom">
+      <origin xyz="0 -0.2 0.0075" rpy="0 0 0"/>
+      <geometry><box size="0.44 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_front_0">
+      <origin xyz="0.2371 -0.2 0.0092" rpy="0 -0.1963 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_front_0">
+      <origin xyz="0.2397 -0.2 -0.0041" rpy="0 -0.1963 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_front_1">
+      <origin xyz="0.2686 -0.2 0.0222" rpy="0 -0.589 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_front_1">
+      <origin xyz="0.2761 -0.2 0.011" rpy="0 -0.589 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_front_2">
+      <origin xyz="0.2928 -0.2 0.0464" rpy="0 -0.9817 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_front_2">
+      <origin xyz="0.304 -0.2 0.0389" rpy="0 -0.9817 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_front_3">
+      <origin xyz="0.3058 -0.2 0.0779" rpy="0 -1.3744 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_front_3">
+      <origin xyz="0.3191 -0.2 0.0753" rpy="0 -1.3744 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_front_4">
+      <origin xyz="0.3058 -0.2 0.1121" rpy="0 -1.7671 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_front_4">
+      <origin xyz="0.3191 -0.2 0.1147" rpy="0 -1.7671 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_front_5">
+      <origin xyz="0.2928 -0.2 0.1436" rpy="0 -2.1598 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_front_5">
+      <origin xyz="0.304 -0.2 0.1511" rpy="0 -2.1598 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_front_6">
+      <origin xyz="0.2686 -0.2 0.1678" rpy="0 -2.5525 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_front_6">
+      <origin xyz="0.2761 -0.2 0.179" rpy="0 -2.5525 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_front_7">
+      <origin xyz="0.2371 -0.2 0.1808" rpy="0 -2.9452 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_front_7">
+      <origin xyz="0.2397 -0.2 0.1941" rpy="0 -2.9452 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_back_0">
+      <origin xyz="-0.2371 -0.2 0.1808" rpy="0 -3.3379 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_back_0">
+      <origin xyz="-0.2397 -0.2 0.1941" rpy="0 -3.3379 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_back_1">
+      <origin xyz="-0.2686 -0.2 0.1678" rpy="0 -3.7306 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_back_1">
+      <origin xyz="-0.2761 -0.2 0.179" rpy="0 -3.7306 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_back_2">
+      <origin xyz="-0.2928 -0.2 0.1436" rpy="0 -4.1233 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_back_2">
+      <origin xyz="-0.304 -0.2 0.1511" rpy="0 -4.1233 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_back_3">
+      <origin xyz="-0.3058 -0.2 0.1121" rpy="0 -4.516 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_back_3">
+      <origin xyz="-0.3191 -0.2 0.1147" rpy="0 -4.516 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_back_4">
+      <origin xyz="-0.3058 -0.2 0.0779" rpy="0 -4.9087 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_back_4">
+      <origin xyz="-0.3191 -0.2 0.0753" rpy="0 -4.9087 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_back_5">
+      <origin xyz="-0.2928 -0.2 0.0464" rpy="0 -5.3014 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_back_5">
+      <origin xyz="-0.304 -0.2 0.0389" rpy="0 -5.3014 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_back_6">
+      <origin xyz="-0.2686 -0.2 0.0222" rpy="0 -5.6941 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_back_6">
+      <origin xyz="-0.2761 -0.2 0.011" rpy="0 -5.6941 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="belt_back_7">
+      <origin xyz="-0.2371 -0.2 0.0092" rpy="0 -6.0868 0"/>
+      <geometry><box size="0.0376 0.09 0.015"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_back_7">
+      <origin xyz="-0.2397 -0.2 -0.0041" rpy="0 -6.0868 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_top_0">
+      <origin xyz="-0.1925 -0.2 0.196" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_top_1">
+      <origin xyz="-0.1375 -0.2 0.196" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_top_2">
+      <origin xyz="-0.0825 -0.2 0.196" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_top_3">
+      <origin xyz="-0.0275 -0.2 0.196" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_top_4">
+      <origin xyz="0.0275 -0.2 0.196" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_top_5">
+      <origin xyz="0.0825 -0.2 0.196" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_top_6">
+      <origin xyz="0.1375 -0.2 0.196" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_top_7">
+      <origin xyz="0.1925 -0.2 0.196" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_bottom_0">
+      <origin xyz="-0.1925 -0.2 -0.006" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_bottom_1">
+      <origin xyz="-0.1375 -0.2 -0.006" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_bottom_2">
+      <origin xyz="-0.0825 -0.2 -0.006" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_bottom_3">
+      <origin xyz="-0.0275 -0.2 -0.006" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_bottom_4">
+      <origin xyz="0.0275 -0.2 -0.006" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_bottom_5">
+      <origin xyz="0.0825 -0.2 -0.006" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_bottom_6">
+      <origin xyz="0.1375 -0.2 -0.006" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="cleat_bottom_7">
+      <origin xyz="0.1925 -0.2 -0.006" rpy="0 0 0"/>
+      <geometry><box size="0.016 0.09 0.012"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="track_frame">
+      <origin xyz="0 -0.161 0.095" rpy="0 0 0"/>
+      <geometry><box size="0.44 0.012 0.05"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+
+  <joint name="track_left_sprocket" type="continuous">
+    <parent link="chassis"/>
+    <child link="track_left_sprocket_link"/>
+    <origin xyz="-0.22 0.2 0.095" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="300" velocity="30"/>
+  </joint>
+
+  <link name="track_left_sprocket_link">
+    <inertial>
+      <mass value="2"/>
+      <inertia ixx="0.00380" ixy="0" ixz="0" iyy="0.00578" iyz="0" izz="0.00380"/>
+    </inertial>
+    <visual name="rim">
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.076" length="0.074"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_0">
+      <origin xyz="0.078 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_1">
+      <origin xyz="0.0675 0 0.039" rpy="0 -0.5236 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_2">
+      <origin xyz="0.039 0 0.0675" rpy="0 -1.0472 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_3">
+      <origin xyz="0 0 0.078" rpy="0 -1.5708 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_4">
+      <origin xyz="-0.039 0 0.0675" rpy="0 -2.0944 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_5">
+      <origin xyz="-0.0675 0 0.039" rpy="0 -2.618 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_6">
+      <origin xyz="-0.078 0 0" rpy="0 -3.1416 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_7">
+      <origin xyz="-0.0675 0 -0.039" rpy="0 -3.6652 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_8">
+      <origin xyz="-0.039 0 -0.0675" rpy="0 -4.1888 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_9">
+      <origin xyz="0 0 -0.078" rpy="0 -4.7124 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_10">
+      <origin xyz="0.039 0 -0.0675" rpy="0 -5.236 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_11">
+      <origin xyz="0.0675 0 -0.039" rpy="0 -5.7596 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="hub">
+      <origin xyz="0 0.039 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.0418" length="0.008"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="spoke">
+      <origin xyz="0 0.044 0" rpy="0 0 0"/>
+      <geometry><box size="0.114 0.004 0.014"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+
+  <joint name="track_left_road_back" type="continuous">
+    <parent link="chassis"/>
+    <child link="track_left_road_back_link"/>
+    <origin xyz="-0.075 0.2 0.06" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="300" velocity="30"/>
+  </joint>
+
+  <link name="track_left_road_back_link">
+    <inertial>
+      <mass value="0.8"/>
+      <inertia ixx="0.00070" ixy="0" ixz="0" iyy="0.00067" iyz="0" izz="0.00070"/>
+    </inertial>
+    <visual name="rim">
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.041" length="0.074"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="hub">
+      <origin xyz="0 0.039 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.0226" length="0.008"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <visual name="spoke">
+      <origin xyz="0 0.044 0" rpy="0 0 0"/>
+      <geometry><box size="0.0615 0.004 0.014"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+
+  <joint name="track_left_road_front" type="continuous">
+    <parent link="chassis"/>
+    <child link="track_left_road_front_link"/>
+    <origin xyz="0.075 0.2 0.06" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="300" velocity="30"/>
+  </joint>
+
+  <link name="track_left_road_front_link">
+    <inertial>
+      <mass value="0.8"/>
+      <inertia ixx="0.00070" ixy="0" ixz="0" iyy="0.00067" iyz="0" izz="0.00070"/>
+    </inertial>
+    <visual name="rim">
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.041" length="0.074"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="hub">
+      <origin xyz="0 0.039 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.0226" length="0.008"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <visual name="spoke">
+      <origin xyz="0 0.044 0" rpy="0 0 0"/>
+      <geometry><box size="0.0615 0.004 0.014"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+
+  <joint name="track_left_idler" type="continuous">
+    <parent link="chassis"/>
+    <child link="track_left_idler_link"/>
+    <origin xyz="0.22 0.2 0.095" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="300" velocity="30"/>
+  </joint>
+
+  <link name="track_left_idler_link">
+    <inertial>
+      <mass value="2"/>
+      <inertia ixx="0.00380" ixy="0" ixz="0" iyy="0.00578" iyz="0" izz="0.00380"/>
+    </inertial>
+    <visual name="rim">
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.076" length="0.074"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="hub">
+      <origin xyz="0 0.039 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.0418" length="0.008"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <visual name="spoke">
+      <origin xyz="0 0.044 0" rpy="0 0 0"/>
+      <geometry><box size="0.114 0.004 0.014"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+
+  <joint name="track_right_sprocket" type="continuous">
+    <parent link="chassis"/>
+    <child link="track_right_sprocket_link"/>
+    <origin xyz="-0.22 -0.2 0.095" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="300" velocity="30"/>
+  </joint>
+
+  <link name="track_right_sprocket_link">
+    <inertial>
+      <mass value="2"/>
+      <inertia ixx="0.00380" ixy="0" ixz="0" iyy="0.00578" iyz="0" izz="0.00380"/>
+    </inertial>
+    <visual name="rim">
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.076" length="0.074"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_0">
+      <origin xyz="0.078 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_1">
+      <origin xyz="0.0675 0 0.039" rpy="0 -0.5236 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_2">
+      <origin xyz="0.039 0 0.0675" rpy="0 -1.0472 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_3">
+      <origin xyz="0 0 0.078" rpy="0 -1.5708 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_4">
+      <origin xyz="-0.039 0 0.0675" rpy="0 -2.0944 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_5">
+      <origin xyz="-0.0675 0 0.039" rpy="0 -2.618 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_6">
+      <origin xyz="-0.078 0 0" rpy="0 -3.1416 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_7">
+      <origin xyz="-0.0675 0 -0.039" rpy="0 -3.6652 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_8">
+      <origin xyz="-0.039 0 -0.0675" rpy="0 -4.1888 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_9">
+      <origin xyz="0 0 -0.078" rpy="0 -4.7124 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_10">
+      <origin xyz="0.039 0 -0.0675" rpy="0 -5.236 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="tooth_11">
+      <origin xyz="0.0675 0 -0.039" rpy="0 -5.7596 0"/>
+      <geometry><box size="0.018 0.064 0.018"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="hub">
+      <origin xyz="0 -0.039 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.0418" length="0.008"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="spoke">
+      <origin xyz="0 -0.044 0" rpy="0 0 0"/>
+      <geometry><box size="0.114 0.004 0.014"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+
+  <joint name="track_right_road_back" type="continuous">
+    <parent link="chassis"/>
+    <child link="track_right_road_back_link"/>
+    <origin xyz="-0.075 -0.2 0.06" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="300" velocity="30"/>
+  </joint>
+
+  <link name="track_right_road_back_link">
+    <inertial>
+      <mass value="0.8"/>
+      <inertia ixx="0.00070" ixy="0" ixz="0" iyy="0.00067" iyz="0" izz="0.00070"/>
+    </inertial>
+    <visual name="rim">
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.041" length="0.074"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="hub">
+      <origin xyz="0 -0.039 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.0226" length="0.008"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <visual name="spoke">
+      <origin xyz="0 -0.044 0" rpy="0 0 0"/>
+      <geometry><box size="0.0615 0.004 0.014"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+
+  <joint name="track_right_road_front" type="continuous">
+    <parent link="chassis"/>
+    <child link="track_right_road_front_link"/>
+    <origin xyz="0.075 -0.2 0.06" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="300" velocity="30"/>
+  </joint>
+
+  <link name="track_right_road_front_link">
+    <inertial>
+      <mass value="0.8"/>
+      <inertia ixx="0.00070" ixy="0" ixz="0" iyy="0.00067" iyz="0" izz="0.00070"/>
+    </inertial>
+    <visual name="rim">
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.041" length="0.074"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="hub">
+      <origin xyz="0 -0.039 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.0226" length="0.008"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <visual name="spoke">
+      <origin xyz="0 -0.044 0" rpy="0 0 0"/>
+      <geometry><box size="0.0615 0.004 0.014"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+
+  <joint name="track_right_idler" type="continuous">
+    <parent link="chassis"/>
+    <child link="track_right_idler_link"/>
+    <origin xyz="0.22 -0.2 0.095" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="300" velocity="30"/>
+  </joint>
+
+  <link name="track_right_idler_link">
+    <inertial>
+      <mass value="2"/>
+      <inertia ixx="0.00380" ixy="0" ixz="0" iyy="0.00578" iyz="0" izz="0.00380"/>
+    </inertial>
+    <visual name="rim">
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.076" length="0.074"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="hub">
+      <origin xyz="0 -0.039 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.0418" length="0.008"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <visual name="spoke">
+      <origin xyz="0 -0.044 0" rpy="0 0 0"/>
+      <geometry><box size="0.114 0.004 0.014"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+
+  <!-- END TRACKS -->
+
+  <!-- Axis 1: base yaw -->
+  <joint name="base_yaw" type="revolute">
+    <parent link="chassis"/>
+    <child link="shoulder_block"/>
+    <origin xyz="0 0 0.46" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159" upper="3.14159" effort="400" velocity="1.0"/>
+    <dynamics damping="5.0" friction="0.0"/>
+  </joint>
+
+  <!-- Shoulder block: brings the shoulder axis to 70 cm above the ground -->
+  <link name="shoulder_block">
+    <inertial>
+      <origin xyz="0 0 0.12"/>
+      <mass value="10.0"/>
+      <inertia ixx="0.096" ixy="0" ixz="0" iyy="0.096" iyz="0" izz="0.096"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.12"/>
+      <geometry><box size="0.24 0.24 0.24"/></geometry>
+      <material name="yellow"/>
+    </visual>
+    <visual name="turntable">
+      <origin xyz="0 0 0.02" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.15" length="0.04"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="shoulder_motor">
+      <origin xyz="0 0 0.24" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.105" length="0.30"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="shoulder_cap_l">
+      <origin xyz="0 0.152 0.24" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.07" length="0.01"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="shoulder_cap_r">
+      <origin xyz="0 -0.152 0.24" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.07" length="0.01"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.12"/>
+      <geometry><box size="0.24 0.24 0.24"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Axis 2: shoulder -->
+  <joint name="shoulder" type="revolute">
+    <parent link="shoulder_block"/>
+    <child link="upper_arm"/>
+    <origin xyz="0 0 0.24" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.6" upper="1.6" effort="900" velocity="1.0"/>
+    <dynamics damping="5.0" friction="0.0"/>
+  </joint>
+
+  <!-- Upper arm: 100 cm -->
+  <link name="upper_arm">
+    <inertial>
+      <origin xyz="0 0 0.50"/>
+      <mass value="8.75"/>
+      <inertia ixx="0.736" ixy="0" ixz="0" iyy="0.736" iyz="0" izz="0.0146"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.50"/>
+      <geometry><box size="0.10 0.10 1.00"/></geometry>
+      <material name="yellow"/>
+    </visual>
+    <visual name="hub_low">
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.075" length="0.14"/></geometry>
+      <material name="yellow"/>
+    </visual>
+    <visual name="hub_high">
+      <origin xyz="0 0 1.0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.07" length="0.13"/></geometry>
+      <material name="yellow"/>
+    </visual>
+    <visual name="elbow_motor">
+      <origin xyz="0 0.1 1.0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.06" length="0.08"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="cable">
+      <origin xyz="0.065 0 0.5" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.012" length="0.78"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.50"/>
+      <geometry><box size="0.10 0.10 1.00"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Axis 3: elbow -->
+  <joint name="elbow" type="revolute">
+    <parent link="upper_arm"/>
+    <child link="forearm"/>
+    <origin xyz="0 0 1.00" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-2.8" upper="2.8" effort="450" velocity="1.0"/>
+    <dynamics damping="3.0" friction="0.0"/>
+  </joint>
+
+  <!-- Forearm: 100 cm -->
+  <link name="forearm">
+    <inertial>
+      <origin xyz="0 0 0.50"/>
+      <mass value="5.0"/>
+      <inertia ixx="0.419" ixy="0" ixz="0" iyy="0.419" iyz="0" izz="0.0053"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.50"/>
+      <geometry><box size="0.08 0.08 1.00"/></geometry>
+      <material name="yellow"/>
+    </visual>
+    <visual name="hub_elbow">
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.06" length="0.11"/></geometry>
+      <material name="yellow"/>
+    </visual>
+    <visual name="hub_wrist">
+      <origin xyz="0 0 1.0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="0.05" length="0.10"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="wrist_motor">
+      <origin xyz="0 0 0.75" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.05" length="0.14"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.50"/>
+      <geometry><box size="0.08 0.08 1.00"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Axis 4: wrist pitch -->
+  <joint name="wrist_pitch" type="revolute">
+    <parent link="forearm"/>
+    <child link="wrist"/>
+    <origin xyz="0 0 1.00" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-2.6" upper="2.6" effort="80" velocity="1.0"/>
+    <dynamics damping="1.0" friction="0.0"/>
+  </joint>
+
+  <link name="wrist">
+    <inertial>
+      <origin xyz="0 0 0.05"/>
+      <mass value="1.2"/>
+      <inertia ixx="0.0015" ixy="0" ixz="0" iyy="0.0015" iyz="0" izz="0.001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.05"/>
+      <geometry><box size="0.07 0.07 0.10"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="roll_flange">
+      <origin xyz="0 0 0.095" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.05" length="0.012"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.05"/>
+      <geometry><box size="0.07 0.07 0.10"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Axis 5: wrist roll -->
+  <joint name="wrist_roll" type="revolute">
+    <parent link="wrist"/>
+    <child link="gripper_hand"/>
+    <origin xyz="0 0 0.10" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159" upper="3.14159" effort="40" velocity="1.0"/>
+    <dynamics damping="0.5" friction="0.0"/>
+  </joint>
+
+  <!-- Gripper palm. The grip point is 0.15 m below the roll joint. -->
+  <link name="gripper_hand">
+    <inertial>
+      <origin xyz="0 0 0.065"/>
+      <mass value="1.0"/>
+      <inertia ixx="0.0037" ixy="0" ixz="0" iyy="0.0007" iyz="0" izz="0.0036"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.065"/>
+      <geometry><box size="0.06 0.20 0.07"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual name="rail">
+      <origin xyz="0 0 0.11" rpy="0 0 0"/>
+      <geometry><box size="0.05 0.22 0.02"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <visual name="flange">
+      <origin xyz="0 0 0.01" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.045" length="0.02"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.065"/>
+      <geometry><box size="0.06 0.20 0.07"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Fingers: joint value = distance from the grip centre to the inner face -->
+  <joint name="left_finger_joint" type="prismatic">
+    <parent link="gripper_hand"/>
+    <child link="left_finger"/>
+    <origin xyz="0 0 0.14" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="0.025" upper="0.09" effort="100" velocity="0.1"/>
+    <dynamics damping="2.0"/>
+  </joint>
+
+  <link name="left_finger">
+    <inertial>
+      <origin xyz="0 0.0075 0"/>
+      <mass value="0.15"/>
+      <inertia ixx="6.4e-5" ixy="0" ixz="0" iyy="8.1e-5" iyz="0" izz="2.3e-5"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0.0075 0"/>
+      <geometry><box size="0.04 0.015 0.07"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="pad">
+      <origin xyz="0 -0.001 0.01" rpy="0 0 0"/>
+      <geometry><box size="0.036 0.002 0.045"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0.0075 0"/>
+      <geometry><box size="0.04 0.015 0.07"/></geometry>
+    </collision>
+  </link>
+
+  <joint name="right_finger_joint" type="prismatic">
+    <parent link="gripper_hand"/>
+    <child link="right_finger"/>
+    <origin xyz="0 0 0.14" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="0.025" upper="0.09" effort="100" velocity="0.1"/>
+    <dynamics damping="2.0"/>
+  </joint>
+
+  <link name="right_finger">
+    <inertial>
+      <origin xyz="0 -0.0075 0"/>
+      <mass value="0.15"/>
+      <inertia ixx="6.4e-5" ixy="0" ixz="0" iyy="8.1e-5" iyz="0" izz="2.3e-5"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 -0.0075 0"/>
+      <geometry><box size="0.04 0.015 0.07"/></geometry>
+      <material name="motor"/>
+    </visual>
+    <visual name="pad">
+      <origin xyz="0 0.001 0.01" rpy="0 0 0"/>
+      <geometry><box size="0.036 0.002 0.045"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <collision>
+      <origin xyz="0 -0.0075 0"/>
+      <geometry><box size="0.04 0.015 0.07"/></geometry>
+    </collision>
+  </link>
+
+  <!-- Grip point, 25 cm from the wrist-pitch axis (for RViz / TF only) -->
+  <joint name="tool0_fixed" type="fixed">
+    <parent link="gripper_hand"/>
+    <child link="tool0"/>
+    <origin xyz="0 0 0.15" rpy="0 0 0"/>
+  </joint>
+  <link name="tool0"/>
+
+  <!-- ===================== ros2_control ===================== -->
+  <!-- Version 11: the arm joints start at the home pose (layout.HOME) and are
+       held there from the first physics step. Before, they started at 0 and the
+       arm fell under gravity until the controllers came up (10-20 s later with
+       the wrist camera loading); the elbow then lay on its 2.8 rad limit and
+       could stay stuck there. -->
+  <ros2_control name="BrickArmSystem" type="system">
+    <hardware>
+      <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+    </hardware>
+    <joint name="base_yaw">
+      <command_interface name="position"/>
+      <state_interface name="position">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="shoulder">
+      <command_interface name="position"/>
+      <state_interface name="position">
+        <param name="initial_value">0.034</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="elbow">
+      <command_interface name="position"/>
+      <state_interface name="position">
+        <param name="initial_value">2.06</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="base_x">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="base_y">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="chassis_yaw">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="track_left_sprocket">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="track_left_road_back">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="track_left_road_front">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="track_left_idler">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="track_right_sprocket">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="track_right_road_back">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="track_right_road_front">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="track_right_idler">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="wrist_pitch">
+      <command_interface name="position"/>
+      <state_interface name="position">
+        <param name="initial_value">1.048</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="wrist_roll">
+      <command_interface name="position"/>
+      <state_interface name="position">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="left_finger_joint">
+      <command_interface name="position"/>
+      <state_interface name="position">
+        <param name="initial_value">0.07</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="right_finger_joint">
+      <command_interface name="position"/>
+      <state_interface name="position">
+        <param name="initial_value">0.07</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+  </ros2_control>
+
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>CONTROLLERS_YAML_PATH</parameters>
+    </plugin>
+  </gazebo>
+
+  <!--
+    Brick "lock": sim.launch.py puts one DetachableJoint per brick here
+    (gripper_hand <-> brick_N, topics /brick_N/attach and /brick_N/detach).
+    Gazebo creates each joint as soon as both models exist, so brick_place.py
+    detaches them all at startup and attaches one at a time.
+  -->
+  <!-- BRICK_LOCKS -->
+
+</robot>
